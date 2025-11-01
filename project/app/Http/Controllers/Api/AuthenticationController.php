@@ -3,55 +3,41 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\Contracts\AuthServiceInterface;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class AuthenticationController extends Controller
 {
-      public function register(Request $request)
+    public function __construct(private readonly AuthServiceInterface $auth)
     {
-        $formData = [
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => $request->password,
-        ];
-  
-        $formData['password'] = bcrypt($request->password);
-  
-        $user = User::create($formData);        
-     //   echo "***$user***";
-        $response=[ 
-            'user' => $user, 
-            'token' => $user->createToken('passportToken')->accessToken
-        ];
-       // echo "token-".$response["token"];
-        return response()->json($response, 200);
-          
     }
-  
+
+    public function register(Request $request)
+    {
+        $data = [
+            'name' => (string) $request->input('name'),
+            'email' => (string) $request->input('email'),
+            'password' => (string) $request->input('password'),
+        ];
+
+        $result = $this->auth->register($data);
+
+        return response()->json($result, 200);
+    }
+
     public function login(Request $request)
     {
         $credentials = [
-            'email'    => $request->email,
-            'password' => $request->password
+            'email' => (string) $request->input('email'),
+            'password' => (string) $request->input('password'),
         ];
-  
-        if (Auth::attempt($credentials)) 
-        {
-            $token="ddd";
-           // $user=Auth::user();
-           $token = Auth::user()->createToken('passportToken')->accessToken;
-             
-            return response()->json([
-                'user' => Auth::user(), 
-                'token' => $token
-            ], 200);
+
+        try {
+            $result = $this->auth->login($credentials);
+            return response()->json($result, 200);
+        } catch (AuthenticationException) {
+            return response()->json(['error' => 'Unauthorised'], 401);
         }
-  
-        return response()->json([
-            'error' => 'Unauthorised'
-        ], 401);
-  
     }
 }
